@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>MATRIX SUPREMACY V17.4 - FLAT GEMS</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Permanent+Marker&family=Syncopate:wght@700&display=swap');
+        :root { --neon: #00f2ff; --pink: #ff007a; --gold: #f1c40f; --green: #00ff00; --red: #ff0000; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #000; color: white; font-family: 'Orbitron', sans-serif; }
+        canvas { position: fixed; inset: 0; z-index: -1; opacity: 0.25; }
+
+        #hud { position: fixed; top: 0; left: 0; right: 0; z-index: 2000; display: none; flex-direction: column; align-items: center; padding: 10px; background: rgba(0,0,0,0.9); border-bottom: 2px solid var(--neon); }
+        .nav-bar { display: flex; gap: 4px; width: 100%; max-width: 900px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+        .nav-btn { background: #111; color: #888; border: 1px solid #333; padding: 8px 10px; border-radius: 6px; font-size: 0.45rem; cursor: pointer; flex: 1; text-transform: uppercase; font-weight: 900; }
+        .nav-btn.active, .nav-btn:hover { background: var(--neon); color: black; box-shadow: 0 0 15px var(--neon); }
+        
+        .screen { position: fixed; inset: 0; z-index: 100; display: none; padding: 180px 20px 40px 20px; overflow-y: auto; }
+        .panel { background: rgba(10,10,10,0.95); border: 1px solid #222; border-radius: 20px; padding: 20px; width: 100%; max-width: 500px; margin: 0 auto 15px auto; }
+        
+        .action-btn { width: 100%; padding: 15px; border-radius: 12px; border: none; font-weight: 900; font-family: 'Orbitron'; cursor: pointer; text-transform: uppercase; }
+        .btn-pink { background: var(--pink); color: white; }
+        .input-field { width: 100%; padding: 12px; margin: 8px 0; background: #000; border: 1px solid #333; color: white; border-radius: 10px; text-align: center; font-family: 'Orbitron'; }
+    </style>
+</head>
+<body>
+    <canvas id="bg-canvas"></canvas>
+
+    <div id="hud">
+        <div class="nav-bar">
+            <button class="nav-btn" onclick="Router.go('core')">SOLVE</button>
+            <button class="nav-btn" onclick="Router.go('gamble')">BLITZ</button>
+            <button class="nav-btn" onclick="Router.go('market')">MARKET</button>
+            <button class="nav-btn" onclick="Router.go('network')">NETWORK</button>
+            <button class="nav-btn" onclick="App.renderIndex()">ARCHIVE</button>
+            <button id="nav-king" class="nav-btn" style="display:none; color:var(--gold);" onclick="Router.go('king')">KING</button>
+        </div>
+        <div style="display:flex; gap:25px; font-size:0.75rem; font-weight:900;">
+            <div style="color:var(--gold);">💎 <span id="gems-val">0</span></div>
+            <div style="color:var(--pink);">RB <span id="rb-val">0</span></div>
+            <div style="color:var(--neon);" id="tier-display">LVL: K to 1</div>
+        </div>
+    </div>
+
+    <div id="screen-core" class="screen">
+        <div class="panel" style="text-align:center;">
+            <label style="font-size:0.6rem; color:#555;">ACADEMIC TIER</label>
+            <select id="tier-sel" class="input-field" onchange="App.setTier(this.value)">
+                <option value="50">K to 1 (50 Gems)</option>
+                <option value="75">2 to 3 (75 Gems)</option>
+                <option value="100">4 to 5 (100 Gems)</option>
+                <option value="150">6 to 7 (150 Gems)</option>
+                <option value="250">8 to 12 (250 Gems)</option>
+                <option value="300">ADULT (300 Gems)</option>
+            </select>
+            <div id="q-text" style="font-size:4rem; margin:30px 0; color:var(--neon); font-family:'Permanent Marker';"></div>
+            <div id="opt-grid" style="display:grid; grid-template-columns:1fr 1fr; gap:15px;"></div>
+        </div>
+    </div>
+
+    <div id="screen-market" class="screen"><div class="panel"><h2>MARKET</h2><div id="market-mount"></div><button class="action-btn btn-pink" onclick="App.rebirth()">REBIRTH (10,000 💎)</button></div></div>
+    <div id="screen-network" class="screen"><div class="panel" id="player-list-mount"></div></div>
+    <div id="screen-collection" class="screen"><div id="index-mount"></div></div>
+    <div id="screen-gamble" class="screen"><div class="panel" style="text-align:center;"><h2>BLITZ</h2><input type="number" id="gamble-amt" class="input-field" placeholder="BET"><button class="action-btn btn-pink" onclick="App.blitzGamble()">FLIP</button></div></div>
+
+    <div id="screen-auth" style="position:fixed; inset:0; z-index:9999; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+        <h1 style="font-family:'Syncopate'; font-size:2.5rem; color:var(--neon);">MATRIX 17.4</h1>
+        <div style="width:260px;">
+            <input type="text" id="u-in" class="input-field" placeholder="USER ID">
+            <input type="password" id="p-in" class="input-field" placeholder="PASSWORD">
+            <button class="action-btn btn-pink" style="margin-top:20px;" onclick="Auth.login()">INITIALIZE</button>
+        </div>
+    </div>
+
+<script>
+const firebaseConfig = { databaseURL: "https://nexus-firebase-900d4-default-rtdb.firebaseio.com/" };
+firebase.initializeApp(firebaseConfig);
+const DB = firebase.database();
+
+const App = {
+    init(user) {
+        this.u = user.name; this.gems = user.gems || 0; this.rb = user.rebirth || 0; 
+        this.gemReward = 50; this.setupSync(); this.nextQ(); this.init3D();
+        DB.ref('online/'+this.u).set(true); DB.ref('online/'+this.u).onDisconnect().remove();
+    },
+    setupSync() {
+        DB.ref('users/'+this.u).on('value', s => {
+            const d = s.val(); if(!d) return;
+            this.gems = d.gems; this.rb = d.rebirth || 0;
+            document.getElementById('gems-val').innerText = Math.floor(this.gems).toLocaleString();
+            document.getElementById('rb-val').innerText = this.rb;
+        });
+    },
+    setTier(val) {
+        this.gemReward = parseInt(val);
+        const labels = {"50":"K to 1","75":"2 to 3","100":"4 to 5","150":"6 to 7","250":"8 to 12","300":"ADULT"};
+        document.getElementById('tier-display').innerText = "LVL: " + labels[val];
+        this.nextQ();
+    },
+    nextQ() {
+        // Difficulty scaling based on gem value
+        let range = (this.gemReward / 10) * 8;
+        let a = Math.floor(Math.random()*range), b = Math.floor(Math.random()*range);
+        this.ans = a + b;
+        document.getElementById('q-text').innerText = `${a} + ${b}`;
+        const grid = document.getElementById('opt-grid'); grid.innerHTML = '';
+        [this.ans, this.ans+2, this.ans-3, this.ans+7].sort(()=>Math.random()-0.5).forEach(o => {
+            const btn = document.createElement('button'); btn.className='nav-btn'; btn.style.fontSize='1.2rem'; btn.style.height='50px';
+            btn.innerText = o; btn.onclick = () => { 
+                if(o === this.ans) { 
+                    this.gems += this.gemReward * (1 + this.rb); 
+                    confetti(); 
+                    DB.ref('users/'+this.u+'/gems').set(this.gems); 
+                } 
+                this.nextQ(); 
+            };
+            grid.appendChild(btn);
+        });
+    },
+    blitzGamble() {
+        const amt = parseInt(document.getElementById('gamble-amt').value);
+        if(amt > this.gems || amt <= 0) return alert("NO GEMS");
+        this.gems -= amt; DB.ref('users/'+this.u+'/gems').set(this.gems);
+        setTimeout(() => {
+            if(Math.random() > 0.5) { this.gems += amt*2; alert("WON!"); confetti(); } else { alert("LOST!"); }
+            DB.ref('users/'+this.u+'/gems').set(this.gems);
+        }, 500);
+    },
+    renderIndex() {
+        Router.go('collection'); const m = document.getElementById('index-mount'); m.innerHTML = '<h2>ARCHIVE</h2>';
+        DB.ref('users/'+this.u+'/backpack').once('value', s => { s.forEach(c => { m.innerHTML += `<div class="panel" style="display:inline-block; margin:5px; font-size:2rem;">${c.val().animal}</div>`; }); });
+    },
+    init3D() {
+        const sc = new THREE.Scene(); const cam = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+        const ren = new THREE.WebGLRenderer({canvas: document.getElementById('bg-canvas'), alpha:true});
+        ren.setSize(window.innerWidth, window.innerHeight);
+        const m = new THREE.Mesh(new THREE.TorusKnotGeometry(10, 3, 100, 16), new THREE.MeshBasicMaterial({color: 0x00f2ff, wireframe: true}));
+        sc.add(m); cam.position.z = 30;
+        const animate = () => { requestAnimationFrame(animate); m.rotation.y += 0.01; ren.render(sc, cam); }; animate();
+    }
+};
+
+const Auth = {
+    login: async function() {
+        const u = document.getElementById('u-in').value.toUpperCase().trim();
+        const p = document.getElementById('p-in').value.trim();
+        if(!u || !p) return;
+        const s = await DB.ref('users/'+u).once('value');
+        let d = s.val();
+        if(!d) { d = { name: u, pass: p, gems: 500, rebirth: 0 }; await DB.ref('users/'+u).set(d); }
+        else if(d.pass !== p) return alert("WRONG KEY");
+        document.getElementById('screen-auth').style.display='none'; document.getElementById('hud').style.display='flex';
+        App.init(d); Router.go('core');
+    }
+};
+
+const Router = { go(s) { document.querySelectorAll('.screen').forEach(x => x.style.display='none'); document.getElementById('screen-'+s).style.display = 'block'; }};
+</script>
+</body>
+</html>
